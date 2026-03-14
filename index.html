@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مولد الصور المصغرة الاحترافي</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #004085;
+            --secondary: #3498db;
+            --bg: #f4f7f6;
+            --text: #333;
+        }
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+        h2 {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: var(--primary);
+            margin-top: 0;
+        }
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        label { font-weight: 600; font-size: 14px; }
+        input[type="text"], input[type="file"], input[type="color"], input[type="range"] {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-family: 'Cairo', sans-serif;
+            font-size: 15px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .preview-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+        canvas {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            border: 1px solid #eee;
+        }
+        .btn {
+            background-color: var(--secondary);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: 0.3s;
+            width: 100%;
+            font-family: inherit;
+        }
+        .btn:hover { background-color: var(--primary); }
+        
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>أداة تصميم الصور المصغرة</h2>
+    
+    <div class="controls">
+        <div class="control-group">
+            <label>اختر صورة الخلفية:</label>
+            <input type="file" id="bgInput" accept="image/*">
+        </div>
+        
+        <div class="control-group">
+            <label>التصنيف (أعلى العنوان):</label>
+            <input type="text" id="categoryInput" value="دليل شامل" oninput="drawCanvas()">
+        </div>
+
+        <div class="control-group">
+            <label>العنوان الرئيسي:</label>
+            <input type="text" id="titleInput" value="كيفية برمجة أدوات الويب" oninput="drawCanvas()">
+        </div>
+
+        <div class="control-group">
+            <label>لون العنوان:</label>
+            <input type="color" id="colorInput" value="#ffffff" oninput="drawCanvas()">
+        </div>
+
+        <div class="control-group">
+            <label>كثافة التظليل (لإبراز النص):</label>
+            <input type="range" id="overlayInput" min="0" max="1" step="0.1" value="0.5" oninput="drawCanvas()">
+        </div>
+    </div>
+
+    <div class="preview-section">
+        <canvas id="thumbnailCanvas" width="1280" height="720"></canvas>
+        <button class="btn" onclick="downloadImage()">تحميل الصورة 📥</button>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('thumbnailCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // إعدادات افتراضية
+    let bgImage = new Image();
+    // خلفية افتراضية في حال لم يقم المستخدم برفع صورة
+    bgImage.src = 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=1280&q=80';
+    bgImage.onload = () => drawCanvas();
+
+    // التعامل مع رفع الصورة
+    document.getElementById('bgInput').addEventListener('change', function(e) {
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            bgImage.src = event.target.result;
+        }
+        if(e.target.files[0]) {
+            reader.readAsDataURL(e.target.files[0]);
+        }
+    });
+
+    // دالة رسم الكانفاس
+    function drawCanvas() {
+        const title = document.getElementById('titleInput').value;
+        const category = document.getElementById('categoryInput').value;
+        const titleColor = document.getElementById('colorInput').value;
+        const overlayOpacity = document.getElementById('overlayInput').value;
+
+        // 1. رسم الخلفية (مع ضبط المقاس لتغطية الكانفاس)
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // حساب أبعاد الصورة لملء الشاشة (Cover)
+        const scale = Math.max(canvas.width / bgImage.width, canvas.height / bgImage.height);
+        const x = (canvas.width / 2) - (bgImage.width / 2) * scale;
+        const y = (canvas.height / 2) - (bgImage.height / 2) * scale;
+        ctx.drawImage(bgImage, x, y, bgImage.width * scale, bgImage.height * scale);
+
+        // 2. رسم طبقة التظليل (Overlay) لزيادة تباين النص
+        ctx.fillStyle = `rgba(0, 0, 0, ${overlayOpacity})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // إعدادات النصوص للعربية
+        ctx.direction = "rtl";
+        ctx.textAlign = "center";
+
+        // 3. رسم التصنيف (Category)
+        ctx.fillStyle = "#ffcc00"; // أصفر ذهبي للتصنيف
+        ctx.font = "800 40px Cairo";
+        ctx.fillText(category, canvas.width / 2, canvas.height / 2 - 60);
+
+        // 4. رسم العنوان الرئيسي
+        ctx.fillStyle = titleColor;
+        ctx.font = "800 80px Cairo";
+        
+        // تقسيم العنوان إذا كان طويلاً (Word Wrap بسيط)
+        const maxWidth = 1100;
+        wrapText(ctx, title, canvas.width / 2, canvas.height / 2 + 50, maxWidth, 100);
+    }
+
+    // دالة مساعدة لتقسيم النص الطويل إلى أسطر
+    function wrapText(context, text, x, y, maxWidth, lineHeight) {
+        const words = text.split(' ');
+        let line = '';
+
+        for(let n = 0; n < words.length; n++) {
+            const testLine = line + words[n] + ' ';
+            const metrics = context.measureText(testLine);
+            const testWidth = metrics.width;
+            if (testWidth > maxWidth && n > 0) {
+                context.fillText(line, x, y);
+                line = words[n] + ' ';
+                y += lineHeight;
+            } else {
+                line = testLine;
+            }
+        }
+        context.fillText(line, x, y);
+    }
+
+    // دالة التحميل
+    function downloadImage() {
+        const link = document.createElement('a');
+        link.download = 'thumbnail-' + Date.now() + '.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+    }
+</script>
+
+</body>
+</html>
